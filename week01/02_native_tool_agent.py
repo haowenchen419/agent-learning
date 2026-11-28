@@ -90,12 +90,35 @@ def calculate(expression: str) -> str:
     result = _eval_node(tree.body)
     return str(result)
 
+def search_in_file(keyword: str, max_results: int = 20) -> str:
+    kw = keyword.strip()
+    if not kw:
+        return "错误：搜索关键字不能为空"
+
+    matchs: list[str] = []
+    for path in sorted(WORKSPACE_ROOT.rglob("*.md")):
+        rel = path.relative_to(WORKSPACE_ROOT)
+        if any(part.startswith(".") for part in rel.parts):
+            continue
+        text = path.read_text(encoding="utf-8", errors="replace")
+        for lineno, line in enumerate(text.splitlines(), 1):
+            if kw.lower() in line.lower():
+                matchs.append(f"[{rel.as_posix()}:{lineno}] {line.strip()}")
+                if len(matchs) >= max_results:
+                    return "\n".join(matchs) + f"\n\n... [已达到最大返回行数 {max_results}]"
+    if not matchs:
+        return f"未找到包含关键词 '{kw}'的内容"
+    return "\n".join(matchs)
+
+
+
 
 # 工具注册表：名称 -> Python 可调用对象
 TOOL_REGISTRY: dict[str, Callable[..., str]] = {
     "list_files": list_files,
     "read_text_file": read_text_file,
     "calculate": calculate,
+    "search_in_file": search_in_file,
 }
 
 # 传给大模型的 JSON Schema 工具描述（ACI 设计的核心！）
@@ -135,6 +158,28 @@ TOOL_SCHEMAS: list[dict[str, Any]] = [
                     },
                 },
                 "required": ["file_path"],
+            },
+        },
+    },
+
+    {
+        "type": "function",
+        "function": {
+            "name": "search_in_file",
+            "description": "在工作区内的文本文件中搜索指定关键字，返回匹配行（带行号）。",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "keyword": {
+                        "type": "string",
+                        "description": "要搜索的关键字或短语",
+                    },
+                    "max_results": {
+                        "type": "integer",
+                        "description": "最大返回匹配行数，默认 20",
+                    },
+                },
+                "required": ["keyword"],
             },
         },
     },
@@ -197,7 +242,54 @@ async def run_agent_loop(
             {"role": "tool", "tool_call_id": tc.id, "content": result}
     3. 若循环走完 max_steps 仍未结束，返回一条优雅的“达到最大步数熔断”提示。
     """
-    raise NotImplementedError("请完成 Day 5 核心任务：实现 run_agent_loop()")
+    messages: list[dict[str, Any]] = [
+        {
+            "role": "system",
+            "content": (
+                "你是一个严谨的本地学习助手，可以调用工具查看工作区文件、读取内容和执行计算。"
+                "不确定文件名时，请先调用 list_files 确认真实路径。"
+            ),
+        },
+        {"role": "user", "content": user_query},
+        
+    ]
+    total_tokens = 0
+    for step in range(1, max_steps + 1):
+        resp = await client.chat.completions.create(
+            model=model,
+            messages=messages,
+            tools=TOOL_SCHEMAS,
+            tool_choice="auto",
+            temperature=0.2,
+        )
+        if resp.usage:
+            total_tokens += resp.usage.total_tokens
+
+        assistant_msg = resp.choices[0].message
+
+        if not assistant_msg.tool_calls:
+            print(f"[Step] {step} 任务完成 | 累计消耗tokens={total_tokens}")
+            return assistant_msg.content or ""
+
+        messages.append(assistant_msg.model_dump(exclude_none=True))
+
+        for tc in assistant_msg.tool_calls:
+            fn_name = tc.function.name
+            fn_args = tc.function.arguments 
+            print(f"[Step] {step} 调用工具: {fn_name}({fn_args})")
+            result = execute_tool(fn_name, fn_args)
+            preview = result[:120].replace("\n", " ")
+            print(f"[Step] {step} 工具返回: {preview}...")
+            messages.append(
+                {
+                    "role": "tool",
+                    "tool_call_id": tc.id,
+                    "content": result,
+                }
+            )
+    return f"已达到最大步数 {max_steps}，任务自动熔断。累计消耗tokens={total_tokens}"
+
+
 
 
 async def main() -> None:

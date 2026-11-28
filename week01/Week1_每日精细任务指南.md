@@ -1,5 +1,13 @@
+---
+tags:
+  - agent
+  - week01
+  - daily-plan
+---
+
 # Week 1 每日精细执行指南（环境基线 + 原生 Tool-Calling Agent）
 
+> 🏠 返回总览：[[00_学习总看板]] | ✅ 周打卡：[[学习进度与每周打卡表]]  
 > **本周目标**：配齐现代 Python/Git/API 开发环境，吃透 Anthropic *Building Effective Agents* 的核心心智，**不借助任何重型框架**，亲手写出第一个支持多步工具调用的原生 Python Agent 并推送到 GitHub。  
 > **预计投入**：18–20 小时（周一至周五每天 2–2.5h，周末每天 4–5h）。  
 > **当前本机环境体检结果**：已安装 `Python 3.14.3`、`Git 2.54`；`uv` 与 `Docker` 尚未安装（`conda 4.5` 版本较旧，建议直接切换到现代极速包管理器 `uv`，并用 `uv` 创建稳定的 **Python 3.12** 虚拟环境，避免后续装 AI/ML 库出现 3.14 兼容问题）。
@@ -43,7 +51,7 @@
 
 ### 任务清单
 1. **精读 Anthropic 必读工程文**：搜索并完整阅读 *Building Effective Agents*（Anthropic Engineering Blog）。
-2. **写一篇结构化笔记**：复制 [论文精读笔记模板.md](file:///c:/Users/Administrator/Documents/%E7%A0%94%E4%B8%80/agent%E5%AD%A6%E4%B9%A0/notes/papers/%E8%AE%BA%E6%96%87%E7%B2%BE%E8%AF%BB%E7%AC%94%E8%AE%B0%E6%A8%A1%E6%9D%BF.md)，在 `notes/papers/` 下新建 `01_building_effective_agents.md`，重点回答以下 4 个问题：
+2. **写一篇结构化笔记**：复制 [[论文精读笔记模板]]，在 `notes/papers/` 下新建 `01_building_effective_agents.md`，重点回答以下 4 个问题：
    - **Workflow** 与 **Agent** 的本质区别是什么？什么时候优先用 Workflow？
    - 5 种常见 Workflow 模式（Prompt Chaining / Routing / Parallelization / Orchestrator-Workers / Evaluator-Optimizer）各自适合什么场景？
    - 为什么 Anthropic 强调先用原生 API 而不是一上来就套重型框架？
@@ -128,7 +136,7 @@
    - 在 GitHub 创建你的个人学习仓库（如 `agent-engineering-journey`），为 `week01/` 写一份清晰的 `README.md`（说明架构流程、运行方式、实测对话轨迹截图/日志）。
    - 使用清晰的 Commit Message 提交本周代码并 Push 到 GitHub。
 2. **找我做一次 Code Review**：把你写好的 `01_async_llm_client.py` 和 `02_native_tool_agent.py` 让我帮你逐行点评，模拟面试官提问！
-3. **更新打卡表**：在 [学习进度与每周打卡表.md](file:///c:/Users/Administrator/Documents/%E7%A0%94%E4%B8%80/agent%E5%AD%A6%E4%B9%A0/%E5%AD%A6%E4%B9%A0%E8%BF%9B%E5%BA%A6%E4%B8%8E%E6%AF%8F%E5%91%A8%E6%89%93%E5%8D%A1%E8%A1%A8.md) 勾选 W1 任务并填写本周复盘日志。
+3. **更新打卡表**：在 [[学习进度与每周打卡表]] 勾选 W1 任务并填写本周复盘日志。
 
 ### Week 1 总交付清单
 - [ ] `uv` + Python 3.12 + Git + Docker 开发环境就绪

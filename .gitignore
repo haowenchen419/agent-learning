@@ -21,6 +21,10 @@ venv/
 .DS_Store
 Thumbs.db
 
+# Obsidian local workspace state (avoid noisy git diffs)
+.obsidian/workspace.json
+.obsidian/workspace-mobile.json
+
 # Data / Logs / Checkpoints
 *.log
 *.sqlite

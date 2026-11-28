@@ -16,7 +16,9 @@ import time
 from dataclasses import dataclass
 
 from dotenv import load_dotenv
-from openai import AsyncOpenAI
+from openai import AsyncOpenAI, APIConnectionError, RateLimitError, APITimeoutError
+
+import random
 
 load_dotenv()
 
@@ -80,7 +82,34 @@ class SimpleAsyncLLMClient:
         3. 返回完整拼接后的响应文本
         提示：可传入 stream_options={"include_usage": True} 尝试获取流式 usage
         """
-        raise NotImplementedError("请完成 Day 3 TODO 1：流式输出与 TTFT 统计")
+        start = time.perf_counter()
+        first_token_time : float | None = None
+        chunks: list[str] = []
+        stream = await self.client.chat.completions.create(
+            model=self.config.model,
+            messages=[
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": prompt},
+            ],
+            temperature=0.2,
+            stream=True,
+        )
+        async for chunk in stream:
+            if not chunk.choices:
+                continue
+            delta = chunk.choices[0].delta.content
+            if delta:
+                if first_token_time is None:
+                    first_token_time = time.perf_counter() - start
+                print(delta, end="", flush=True)
+                chunks.append(delta)
+        total_time = time.perf_counter() - start
+        ttft_str = f"{first_token_time:.2f}s" if first_token_time is not None else "N/A"
+        print(f"\n[chat_stream] TTFT={ttft_str} | 总耗时={total_time:.2f}s")
+        return "".join(chunks)
+
+        
+# 
 
     async def chat_with_retry(self, prompt: str, max_retries: int = 3) -> str:
         """Day 3 TODO 2: 实现指数退避重试（Exponential Backoff）。
@@ -90,7 +119,22 @@ class SimpleAsyncLLMClient:
         2. 每次失败等待 2**attempt 秒（可加少量随机抖动 jitter）后重试
         3. 超过 max_retries 后抛出原异常
         """
-        raise NotImplementedError("请完成 Day 3 TODO 2：指数退避重试")
+        for attempt in range(max_retries ):
+            try:
+                return await self.chat_once(prompt)
+            except (APITimeoutError, RateLimitError, APIConnectionError) as exc:
+                if attempt == max_retries - 1:
+                    raise
+                delay = (2 ** attempt) + random.uniform(0, 0.5)  # 指数退避 + 随机抖动
+                print(
+                    f"[retry] 第 {attempt + 1} 次失败 ({type(exc).__name__}), "
+                    f"{delay:.2f}s 后重试..."
+
+                )
+                await asyncio.sleep(delay)
+        raise RuntimeError("Unreachable")
+        
+
 
 
 async def main() -> None:
@@ -102,18 +146,20 @@ async def main() -> None:
     print("\n模型回复：\n" + answer)
 
     # Day 3 TODO 3：完成上面的方法后，取消注释测试流式和并发请求
-    # print("\n=== Day 3 流式测试 ===")
-    # await llm.chat_stream("简述 ReAct 范式的核心循环。")
-    #
-    # print("\n=== Day 3 并发 vs 串行对比 ===")
-    # prompts = [
-    #     "用一句话解释什么是 KV-Cache。",
-    #     "用一句话解释什么是 MCP 协议。",
-    #     "用一句话解释什么是 GRPO。",
-    # ]
-    # t0 = time.perf_counter()
-    # results = await asyncio.gather(*(llm.chat_once(p) for p in prompts))
-    # print(f"3 路并发总耗时: {time.perf_counter() - t0:.2f}s")
+    print("\n=== Day 3 流式测试 ===")
+    await llm.chat_stream("简述 ReAct 范式的核心循环。")
+    
+    print("\n=== Day 3 并发 vs 串行对比 ===")
+    prompts = [
+        "用一句话解释什么是 KV-Cache。",
+        "用一句话解释什么是 MCP 协议。",
+        "用一句话解释什么是 GRPO。",
+    ]
+    t0 = time.perf_counter()
+    results = await asyncio.gather(*(llm.chat_with_retry(p) for p in prompts))
+    print(f"3 路并发总耗时: {time.perf_counter() - t0:.2f}s")
+    for i, r in enumerate(results, 1):
+        print(f"{i}. {r} ")
 
 
 if __name__ == "__main__":
